@@ -1,0 +1,13 @@
+train: ../train/images
+val: ../valid/images
+test: ../test/images
+
+nc: 3
+names: ['ambulancia', 'auto', 'camion']
+
+roboflow:
+  workspace: andress-workspace-lzlw0
+  project: categorizacion-de-vehiculos
+  version: dataset
+  license: CC BY 4.0
+  url: https://universe.roboflow.com/andress-workspace-lzlw0/categorizacion-de-vehiculos/dataset/dataset

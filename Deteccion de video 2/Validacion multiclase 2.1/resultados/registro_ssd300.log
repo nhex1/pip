@@ -1,0 +1,58 @@
+﻿python : 
+C:\Users\andres\AppData\Local\Programs\Python\Python314\Lib\site-packages\torchmetrics\utilities\prints.py:43: 
+UserWarning: Encountered more than 100 detections in a single image. This means that certain detections with the 
+lowest scores will be ignored, that may have an undesirable impact on performance. Please consider adjusting the 
+`max_detection_threshold` to suit your use case. To disable this warning, set attribute class 
+`warn_on_many_detections=False`, after initializing the metric.
+En línea: 2 Carácter: 1
++ python -c "
++ ~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (C:\Users\andres...ing the metric.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  warnings.warn(*args, **kwargs)
+======================================================================
+ ENTRENAMIENTO DE REDES - DATASET DE LA MAQUETA
+ Redes: 1 | Epocas: 30 | Imagen: 640 | Lote: 8
+======================================================================
+
+======================================================================
+ ENTRENANDO: ssd300_vgg16 (torchvision)
+======================================================================
+    epoca 1 de 30 - perdida promedio: 11.4381
+    epoca 2 de 30 - perdida promedio: 8.7563
+    epoca 3 de 30 - perdida promedio: 7.4168
+    epoca 4 de 30 - perdida promedio: 6.7051
+    epoca 5 de 30 - perdida promedio: 6.2056
+    epoca 6 de 30 - perdida promedio: 5.8285
+    epoca 7 de 30 - perdida promedio: 5.4762
+    epoca 8 de 30 - perdida promedio: 5.138
+    epoca 9 de 30 - perdida promedio: 4.8275
+    epoca 10 de 30 - perdida promedio: 4.5258
+    epoca 11 de 30 - perdida promedio: 4.245
+    epoca 12 de 30 - perdida promedio: 3.9804
+    epoca 13 de 30 - perdida promedio: 3.7309
+    epoca 14 de 30 - perdida promedio: 3.5046
+    epoca 15 de 30 - perdida promedio: 3.2918
+    epoca 16 de 30 - perdida promedio: 3.091
+    epoca 17 de 30 - perdida promedio: 2.9132
+    epoca 18 de 30 - perdida promedio: 2.7573
+    epoca 19 de 30 - perdida promedio: 2.6033
+    epoca 20 de 30 - perdida promedio: 2.4738
+    epoca 21 de 30 - perdida promedio: 2.3615
+    epoca 22 de 30 - perdida promedio: 2.2572
+    epoca 23 de 30 - perdida promedio: 2.1643
+    epoca 24 de 30 - perdida promedio: 2.0836
+    epoca 25 de 30 - perdida promedio: 2.0025
+    epoca 26 de 30 - perdida promedio: 1.9427
+    epoca 27 de 30 - perdida promedio: 1.8738
+    epoca 28 de 30 - perdida promedio: 1.8147
+    epoca 29 de 30 - perdida promedio: 1.7593
+    epoca 30 de 30 - perdida promedio: 1.7075
+Entrenamiento terminado. Midiendo metricas sobre el 20% de validacion...
+-> mAP50: 0.8896 | precision: 0.8431 | recall: 0.8958 | 258.4 ms por imagen
+
+======================================================================
+ Entrenamiento finalizado: 1 redes listas, 0 con error
+ Para armar las planillas, ejecutar resultados_modelos.py
+======================================================================
