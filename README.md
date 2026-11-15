@@ -10,130 +10,96 @@ Facultad de Ingeniería, Universidad Nacional del Comahue
 
 ## Descripción
 
-Propuesta de control adaptativo de semáforos para una intersección urbana, basada
-en la estimación de ocupación espacial mediante detección de vehículos por visión
-artificial, con gestión de prioridad para vehículos de emergencia.
+Propuesta de control adaptativo de semáforos para una intersección de dos
+accesos, con prioridad para vehículos de emergencia. El trabajo tiene dos
+partes:
 
-El trabajo tiene dos componentes que se validan por separado y luego se integran:
+1. **Medición del estado por visión artificial.** Comparación de arquitecturas
+   de detección de una y de dos etapas, entrenadas por transferencia sobre un
+   conjunto de datos propio.
+2. **Ley de decisión.** Seis controladores (tres familias con dos variantes
+   cada una) comparados sobre un simulador microscópico de tránsito propio.
 
-1. **Detección y clasificación de vehículos** con redes convolucionales, entrenadas
-   por transferencia sobre secuencias de video capturadas en una intersección real
-   y sobre un banco de pruebas a escala.
-2. **Lógica de control adaptativo**, implementada en un simulador microscópico de
-   tránsito propio, que compara distintas estrategias de asignación de fases contra
-   una línea de base de temporización fija.
+Este repositorio contiene solamente los scripts.
 
 ---
 
-## Estructura del repositorio
+## Estructura
 
 ```
-Codigos/                    Simuladores de tránsito (Python + Pygame)
-  Codigos 1X1/                una intersección
-    timers fijos 1x1/           temporización fija (línea de base)
-    control heuristico 1/       vaciado de lotes
-    Mpc 1/                      control predictivo
-    Mpc 2/                      control predictivo con pesos por umbrales
-  Codigos 3x2/                red de 6 intersecciones
-    timers fijos 3x2/
-    3x2 por presiones/          control por presión de colas
-  MxN/                        red de M×N intersecciones (versión general)
+Codigos/
+  simulador 1x1/              Simulador de la intersección y controladores
+    main.py                     lanzador y simulación con ventana
+    lanzador.py                 menú de configuración
+    configuracion.py            escala, geometría y parámetros físicos
+    vehiculo.py                 modelo microscópico del vehículo
+    paso_control.py             máquina de estados del semáforo
+    controlador_*.py            una estrategia por archivo
+    simulacion_headless.py      corrida sin gráficos
+    comparar_controladores.py   ensayo de los seis controladores
+    calibrar_saturacion.py      medición del flujo de saturación
+  MxN/                        Versión preliminar para una red de varias
+                              intersecciones (fuera del alcance del informe)
 
-Entrenamiento YOLO/         Detección de vehículos
-  extraer_frames_ferrogas.py    muestreo de frames del video de campo
-  anotador_yolo.py              herramienta de etiquetado propia
-  preparar_dataset_ferrogas.py  partición train/val
-  entrenar_ferrogas.py          entrenamiento por transferencia
-  comparar_modelos.py           comparación cualitativa base vs reentrenado
-  auditar_dataset.py            estadísticas de clases y tamaños
-  runs/                         métricas y curvas de cada corrida
-
-Resultados/                 Figuras y evidencias
-Informes/                   Plan de trabajo y documentación
-Bibliografia/               Notebooks de material procesado
+Deteccion de video 2/
+  Validacion real 2.2/scripts/        Conjunto de campo: extracción de cuadros,
+                                      anotador, partición y entrenamiento
+  Validacion multiclase 2.1/scripts/  Arquitecturas, entrenamiento, métricas
+                                      y medición de cuadros por segundo
 ```
 
 ---
 
-## Estructura de cada simulador
+## Controladores
 
-Todos los simuladores comparten la misma organización, lo que permite comparar
-estrategias de control cambiando un solo módulo:
-
-| Módulo | Responsabilidad |
+| Familia | Variantes |
 |---|---|
-| `main.py` | Bucle de simulación, generación de arribos, recolección de métricas |
-| `configuracion.py` | Geometría de la red y parámetros del modelo |
-| `vehiculo.py` | Modelo microscópico de seguimiento vehicular |
-| `interfaz.py` | Menú de configuración y visualización |
-| `controlador*.py` | **La estrategia de control** — es lo que cambia entre variantes |
-
----
-
-## Estrategias de control implementadas
-
-| Estrategia | Descripción |
-|---|---|
-| Temporización fija | Ciclos preprogramados de lazo abierto. Línea de base |
-| Vaciado de lotes | Heurística: se despacha el lote detectado hasta agotarlo |
-| Control predictivo (MPC) | Minimiza un costo cuadrático sobre las colas en un horizonte finito |
-| MPC con umbrales | Idem, con pesos conmutados según el nivel de demanda |
-| Presión de colas | Control distribuido con prevención de bloqueo por sobresaturación |
-
----
-
-## Datos no incluidos
-
-Por tamaño y por derechos de autor, el repositorio **no incluye**:
-
-- El video de campo (3,2 GB)
-- Las imágenes y etiquetas de los datasets
-- Los pesos entrenados (`.pt`)
-- Los PDFs de bibliografía
-
-Las métricas de cada entrenamiento (`results.csv`, `args.yaml`) y las curvas de
-evaluación sí están versionadas, de modo que los resultados son verificables sin
-necesidad de los datos originales.
-
----
-
-## Requisitos
-
-```
-ultralytics >= 8.0.0
-opencv-python >= 4.8.0
-numpy
-pygame
-scipy
-matplotlib
-```
-
-Instalación:
-
-```bash
-pip install -r "Entrenamiento YOLO/requirements.txt"
-```
+| Tiempo fijo | Plan cargado a mano · plan calculado por el método de Webster |
+| Heurístico por vaciado de lotes | Con condición de justicia · sin condición de justicia |
+| Predictivo basado en modelo | Ponderación fija · ponderación adaptativa a la demanda |
 
 ---
 
 ## Uso
 
-Ejecutar un simulador:
+Abrir el simulador:
 
 ```bash
-cd "Codigos/MxN"
+cd "Codigos/simulador 1x1"
 python main.py
 ```
 
-Auditar los datasets:
+Repetir el ensayo de los controladores (seis controladores, cuatro niveles de
+demanda, diez semillas, corridas de veinte minutos simulados):
 
 ```bash
-cd "Entrenamiento YOLO"
-python auditar_dataset.py
+python comparar_controladores.py
+```
+
+Medir el flujo de saturación del acceso:
+
+```bash
+python calibrar_saturacion.py
+```
+
+En el lanzador el frenado de los vehículos es instantáneo por defecto, que es
+el modelo con el que se hizo el ensayo. La casilla "Frenar con desaceleración
+limitada" activa un frenado gradual con el valor que indica la barra.
+
+---
+
+## Requisitos
+
+Python 3 con `pygame` y `numpy` para el simulador. Para la detección:
+
+```bash
+pip install -r "Deteccion de video 2/requirements.txt"
 ```
 
 ---
 
-## Estado
+## Datos no incluidos
 
-Trabajo en curso. Ver `Informes/` para el plan de trabajo y el cronograma.
+Por tamaño y por derechos de autor, el repositorio no incluye el video de
+campo, las imágenes y etiquetas de los conjuntos de datos, los pesos
+entrenados ni la bibliografía.

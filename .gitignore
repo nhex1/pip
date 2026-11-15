@@ -1,91 +1,28 @@
 # =====================================================================
 # .gitignore — PIP control adaptativo de semaforos
 #
-# Criterio: se excluye por TIPO DE ARCHIVO, no por ruta, para que
-# reorganizar o renombrar carpetas no rompa las reglas.
+# Criterio: se versionan solamente los scripts de Python y la
+# documentacion minima del repositorio. Todo lo demas (video, conjuntos
+# de datos, pesos, imagenes, resultados, informes y bibliografia) queda
+# afuera.
 # El orden importa: una regla posterior anula a una anterior.
 # =====================================================================
 
-# ---------------------------------------------------------------------
-# Video
-# ---------------------------------------------------------------------
-*.mp4
-*.avi
-*.mov
-*.mkv
+# 1. Se ignora todo...
+*
 
-# ---------------------------------------------------------------------
-# Pesos y modelos exportados
-# Distribuirlos por GitHub Releases, nunca por el repositorio:
-# el limite de GitHub es 100 MB por archivo.
-# ---------------------------------------------------------------------
-*.pt
-*.pth
-*.onnx
-*.engine
-*.tflite
-*.pb
-*.zip
-*.tar
-*.tar.gz
+# 2. ...salvo las carpetas (para que git pueda entrar a buscar scripts)
+!*/
 
-# ---------------------------------------------------------------------
-# Imagenes: excluidas por defecto (los datasets no se versionan)
-# ---------------------------------------------------------------------
-*.jpg
-*.jpeg
-*.png
-*.bmp
-*.webp
-*.tif
-*.tiff
+# 3. ...y salvo estos archivos
+!*.py
+!README.md
+!requirements.txt
+!.gitignore
 
-# ...salvo las figuras y evidencias que se citan en el informe
-!Resultados/**
-!**/resultados/**/*.png
-!**/runs/**/*.png
-!**/figuras/**
-
-# ...pero nunca los lotes de muestra que genera Ultralytics
-**/train_batch*.jpg
-**/val_batch*.jpg
-**/labels.jpg
-**/labels_correlogram.jpg
-
-# ---------------------------------------------------------------------
-# Etiquetas de datasets
-# ---------------------------------------------------------------------
-**/labels/*.txt
-**/dataset/**/*.txt
-**/datasets/**/*.txt
-**/raw/**/*.txt
-**/yolo/**/*.txt
-**/capturas*/*.txt
-*.cache
-
-# ---------------------------------------------------------------------
-# Bibliografia: material con derechos de autor
-# ---------------------------------------------------------------------
-*.pdf
-!Informes/**/*.pdf
-
-# ---------------------------------------------------------------------
-# Python
-# ---------------------------------------------------------------------
+# 4. Carpetas que no se suben aunque tengan scripts adentro
 __pycache__/
-*.py[cod]
-*.pyc
 .venv/
 venv/
 env/
-.ipynb_checkpoints/
-
-# ---------------------------------------------------------------------
-# Sistema y ofimatica
-# ---------------------------------------------------------------------
-Thumbs.db
-desktop.ini
-.DS_Store
-~$*
-*.tmp
-~WRL*.tmp
+Claude outputs/

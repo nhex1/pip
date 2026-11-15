@@ -42,7 +42,10 @@ cargar_imagen_como_tensor = modelos_torchvision.cargar_imagen_como_tensor
 
 # Nombres de las clases, en el mismo orden que el numero de clase que
 # aparece en los archivos de etiquetas.
-LISTA_DE_CLASES = ["ambulancia", "auto", "camion"]
+# Clases del conjunto de Ferrogas, en el mismo orden que el numero de clase
+# que aparece en los archivos de etiquetas. Cambiar el orden invalida
+# todas las etiquetas ya escritas.
+LISTA_DE_CLASES = ["Auto", "Colectivo", "Moto", "Ambulancia"]
 
 
 # ======================================================================
@@ -58,6 +61,12 @@ MODELOS = {
     # de la misma forma generica, resuelta en modelos_ultralytics.py.
     "yolov5nu": {"libreria": "ultralytics", "peso": "yolov5nu.pt"},
     "yolov8n": {"libreria": "ultralytics", "peso": "yolov8n.pt"},
+    # Variante recortada de YOLOv8n: la misma red sin el nivel P5, segun la
+    # modificacion que propone el apartado 2.2.4. "arquitectura" apunta al
+    # YAML que la describe; los pesos de COCO se cargan igual, y de ellos se
+    # transfiere lo que coincide, que es todo el backbone hasta P4.
+    "yolov8n_recortada": {"libreria": "ultralytics", "peso": "yolov8n.pt",
+                          "arquitectura": "yolov8n-p34.yaml"},
     "yolov9t": {"libreria": "ultralytics", "peso": "yolov9t.pt"},
     "yolov10n": {"libreria": "ultralytics", "peso": "yolov10n.pt"},
     "yolo11n": {"libreria": "ultralytics", "peso": "yolo11n.pt"},
@@ -95,6 +104,20 @@ def obtener_libreria(nombre):
     return MODELOS[nombre]["libreria"]
 
 
+def leer_historial(carpeta_salida, nombre):
+    """
+    Devuelve la evolucion epoca por epoca de una red ya entrenada.
+
+    Solo tiene sentido para Ultralytics, que deja esa evolucion escrita en un
+    results.csv al entrenar. Para Torchvision el historial lo arma quien
+    llama a entrenar(), con el gancho al_terminar_epoca, porque ahi el ciclo
+    esta escrito a mano y no queda ningun archivo equivalente.
+    """
+    if MODELOS[nombre]["libreria"] == "ultralytics":
+        return modelos_ultralytics.leer_historial(carpeta_salida, nombre)
+    return []
+
+
 def contar_parametros(modelo):
     """Cuenta los parametros entrenables de una red."""
     total = 0
@@ -120,7 +143,8 @@ def contar_parametros(modelo):
 # pasa esa cantidad como parametro en lugar de que ese archivo tenga que
 # calcularla por su cuenta.
 
-def entrenar(nombre, carpeta_salida, epocas, tamano_imagen, tamano_lote):
+def entrenar(nombre, carpeta_salida, epocas, tamano_imagen, tamano_lote,
+             al_terminar_epoca=None):
     """
     Entrena la red indicada y devuelve la ruta del archivo de pesos obtenido.
     Es el unico punto de entrada que necesita conocer el resto del proyecto.
@@ -134,7 +158,8 @@ def entrenar(nombre, carpeta_salida, epocas, tamano_imagen, tamano_lote):
 
     cantidad_de_clases = len(LISTA_DE_CLASES) + 1
     return modelos_torchvision.entrenar(
-        nombre, configuracion, carpeta_salida, epocas, tamano_lote, cantidad_de_clases
+        nombre, configuracion, carpeta_salida, epocas, tamano_lote, cantidad_de_clases,
+        al_terminar_epoca
     )
 
 

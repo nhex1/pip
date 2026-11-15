@@ -46,7 +46,7 @@ from torchvision.models.detection import _utils as utilidades_deteccion
 # Carpeta de este script, y a partir de ella, la carpeta del dataset ya
 # preparado por preparacion_dataset.py.
 CARPETA_SCRIPT = os.path.dirname(os.path.abspath(__file__))
-CARPETA_DATASET = os.path.join(CARPETA_SCRIPT, "..", "dataset", "maqueta")
+CARPETA_DATASET = os.path.join(CARPETA_SCRIPT, "..", "dataset", "ferrogas")
 
 # Tasa de aprendizaje que se usa cuando una red no declara una propia en
 # modelos.py, y limite al que se recortan los gradientes antes de actualizar
@@ -326,7 +326,8 @@ def crear_modelo_torchvision(nombre_constructor, cantidad_de_clases):
 # ENTRENAMIENTO
 # ======================================================================
 
-def entrenar(nombre, configuracion, carpeta_salida, epocas, tamano_lote, cantidad_de_clases):
+def entrenar(nombre, configuracion, carpeta_salida, epocas, tamano_lote,
+             cantidad_de_clases, al_terminar_epoca=None):
     """
     Entrena una red de Torchvision escribiendo el ciclo a mano: se recorre el
     dataset por lotes, se calculan las perdidas que devuelve la propia red, y
@@ -426,6 +427,19 @@ def entrenar(nombre, configuracion, carpeta_salida, epocas, tamano_lote, cantida
         promedio = suma_de_perdidas / cantidad_de_lotes
         epoca = epoca + 1
         print("    epoca", epoca, "de", epocas, "- perdida promedio:", round(promedio, 4))
+
+        # Gancho para medir la red al terminar cada epoca. Ultralytics deja
+        # esa medicion escrita sola en su results.csv; aca, como el ciclo
+        # esta escrito a mano, hay que pedirla explicitamente.
+        #
+        # La red se pasa a modo prediccion antes de medir y se vuelve a modo
+        # entrenamiento despues. Si se midiera sin ese cambio, las capas de
+        # normalizacion seguirian actualizando sus estadisticas con las
+        # imagenes de validacion y el entrenamiento quedaria contaminado.
+        if al_terminar_epoca is not None:
+            modelo.eval()
+            al_terminar_epoca(epoca, promedio, modelo)
+            modelo.train()
 
     # A diferencia de Ultralytics, aca no existe un concepto de "mejor
     # epoca" guardado automaticamente: se entrenan todas las epocas pedidas

@@ -32,7 +32,7 @@ from ultralytics import YOLO
 # del dataset ya preparado por preparacion_dataset.py.
 CARPETA_SCRIPT = os.path.dirname(os.path.abspath(__file__))
 CARPETA_MODELOS_BASE = os.path.join(CARPETA_SCRIPT, "..", "modelos_base")
-CARPETA_DATASET = os.path.join(CARPETA_SCRIPT, "..", "dataset", "maqueta")
+CARPETA_DATASET = os.path.join(CARPETA_SCRIPT, "..", "dataset", "ferrogas")
 
 
 def entrenar(nombre, configuracion, carpeta_salida, epocas, tamano_imagen, tamano_lote):
@@ -46,7 +46,21 @@ def entrenar(nombre, configuracion, carpeta_salida, epocas, tamano_imagen, taman
     if not os.path.exists(ruta_pesos):
         ruta_pesos = configuracion["peso"]
 
-    modelo = YOLO(ruta_pesos)
+    if "arquitectura" in configuracion:
+        # Red con arquitectura propia: se construye desde el YAML y despues
+        # se le cargan los pesos de COCO. load() transfiere solamente las
+        # capas cuyo nombre y forma coinciden; en la variante recortada eso
+        # es todo el backbone hasta P4, mientras que el cuello y la cabeza,
+        # que cambiaron de forma, arrancan sin preentrenar. Conviene tenerlo
+        # presente al leer la comparacion: la red recortada parte con menos
+        # ventaja de COCO que la completa.
+        ruta_arquitectura = os.path.join(CARPETA_MODELOS_BASE,
+                                         configuracion["arquitectura"])
+        modelo = YOLO(ruta_arquitectura)
+        modelo.load(ruta_pesos)
+    else:
+        modelo = YOLO(ruta_pesos)
+
     # El metodo train() de Ultralytics resuelve todo el ciclo de
     # entrenamiento por dentro (recorrer el dataset, calcular la perdida,
     # actualizar los pesos, guardar los mejores) sin que este archivo tenga
@@ -109,3 +123,89 @@ def predecir(modelo, ruta_imagen):
     confianzas = resultado.boxes.conf.cpu()
     clases = resultado.boxes.cls.cpu().to(torch.int64)
     return cajas, confianzas, clases
+
+
+def leer_historial(carpeta_salida, nombre):
+    """
+    Devuelve las metricas epoca por epoca que Ultralytics ya dejo escritas.
+
+    Durante el entrenamiento, YOLO.train() guarda un results.csv con una fila
+    por epoca. Aca solo se lo lee y se lo traduce a los mismos nombres que usa
+    el resto del proyecto, para que la curva de una red de Ultralytics y la de
+    una de Torchvision se puedan poner en el mismo grafico.
+    """
+    ruta = os.path.join(carpeta_salida, nombre, "results.csv")
+    if not os.path.exists(ruta):
+        return []
+
+    archivo = open(ruta, "r", encoding="utf-8")
+    lineas = archivo.read().strip().splitlines()
+    archivo.close()
+    if len(lineas) < 2:
+        return []
+
+    # Los nombres de columna cambian de una version de Ultralytics a otra, y
+    # algunas traen espacios adelante. Se los busca por coincidencia parcial
+    # en lugar de por nombre exacto.
+    encabezados = []
+    for titulo in lineas[0].split(","):
+        encabezados.append(titulo.strip())
+
+    def columna(*pedazos):
+        for indice in range(len(encabezados)):
+            titulo = encabezados[indice]
+            encontrado = True
+            for pedazo in pedazos:
+                if pedazo not in titulo:
+                    encontrado = False
+            if encontrado:
+                return indice
+        return None
+
+    i_epoca = columna("epoch")
+    i_caja = columna("train/box_loss")
+    i_clase = columna("train/cls_loss")
+    i_dfl = columna("train/dfl_loss")
+    i_precision = columna("precision")
+    i_recall = columna("recall")
+    i_map50 = columna("mAP50(")
+    if i_map50 is None:
+        i_map50 = columna("mAP_0.5")
+    i_map = columna("mAP50-95")
+    if i_map is None:
+        i_map = columna("mAP_0.5:0.95")
+
+    def numero(partes, indice):
+        if indice is None or indice >= len(partes):
+            return None
+        try:
+            return float(partes[indice].strip())
+        except ValueError:
+            return None
+
+    historial = []
+    for linea in lineas[1:]:
+        partes = linea.split(",")
+        # La perdida de entrenamiento de YOLO viene separada en tres
+        # terminos. Se los suma para tener un solo numero por epoca, igual
+        # que el que deja el ciclo manual de Torchvision. Los valores no son
+        # comparables entre familias, porque cada una define su perdida a su
+        # manera, pero si sirven para ver la convergencia de cada red.
+        perdida = None
+        partes_de_perdida = []
+        for indice in [i_caja, i_clase, i_dfl]:
+            valor = numero(partes, indice)
+            if valor is not None:
+                partes_de_perdida.append(valor)
+        if len(partes_de_perdida) > 0:
+            perdida = round(sum(partes_de_perdida), 5)
+
+        historial.append({
+            "epoca": numero(partes, i_epoca),
+            "perdida": perdida,
+            "precision": numero(partes, i_precision),
+            "recall": numero(partes, i_recall),
+            "mAP50": numero(partes, i_map50),
+            "mAP50_95": numero(partes, i_map),
+        })
+    return historial

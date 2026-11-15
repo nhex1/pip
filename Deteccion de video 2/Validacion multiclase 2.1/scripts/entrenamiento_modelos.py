@@ -35,9 +35,21 @@ import modelos
 CARPETA_SCRIPT = os.path.dirname(os.path.abspath(__file__))
 CARPETA_RESULTADOS = os.path.join(CARPETA_SCRIPT, "..", "resultados")
 
-# Redes a entrenar en esta corrida.
+# Redes a entrenar en esta corrida: una por familia de arquitectura.
+#   - yolov8n            : una etapa, sin anclas
+#   - faster_rcnn_mobilenet : dos etapas
+#   - ssd300_vgg16       : una etapa, con anclas
+#   - ssdlite_mobilenet  : version liviana de la anterior
+# Las seis variantes de YOLO que quedan afuera se parecen mucho mas entre si
+# que estas cuatro, y entrenar las diez multiplicaria el tiempo de calculo.
 # Para entrenar todas de una vez: REDES_A_ENTRENAR = modelos.listar_modelos()
-REDES_A_ENTRENAR = modelos.listar_modelos()
+REDES_A_ENTRENAR = [
+    "yolov8n_recortada",
+]
+
+# Las cuatro de la comparacion de arquitecturas, ya entrenadas:
+# REDES_A_ENTRENAR = ["yolov8n", "faster_rcnn_mobilenet",
+#                     "ssd300_vgg16", "ssdlite_mobilenet"]
 
 # Condiciones de entrenamiento, iguales para todas las redes de la lista:
 #   - EPOCAS: cuantas veces se recorre el dataset de entrenamiento completo.
@@ -45,7 +57,15 @@ REDES_A_ENTRENAR = modelos.listar_modelos()
 #     imagen antes de entrar a la red.
 #   - TAMANO_DE_LOTE: cuantas imagenes se procesan juntas en cada paso de
 #     entrenamiento.
-EPOCAS = 30
+EPOCAS = 50
+
+# Cada cuantas epocas se mide la red sobre validacion durante el
+# entrenamiento, para poder dibujar despues la curva de evolucion. Medir
+# cada epoca da la curva mas fina pero suma tiempo: son 58 imagenes de
+# inferencia por cada medicion. Poner 2 la deja igual de legible y tarda la
+# mitad. Ultralytics no usa este valor: ya deja su propio results.csv con
+# una fila por epoca.
+EVALUAR_CADA = 1
 TAMANO_DE_IMAGEN = 640
 TAMANO_DE_LOTE = 8
 
@@ -63,6 +83,15 @@ def guardar_metricas(nombre, metricas_obtenidas):
     archivo.close()
 
 
+def guardar_historial(nombre, historial):
+    """Guarda la evolucion epoca por epoca de una red."""
+    carpeta = os.path.join(CARPETA_RESULTADOS, nombre)
+    os.makedirs(carpeta, exist_ok=True)
+    archivo = open(os.path.join(carpeta, "historial.json"), "w", encoding="utf-8")
+    json.dump(historial, archivo, indent=4, ensure_ascii=False)
+    archivo.close()
+
+
 def entrenar_una_red(nombre):
     """Entrena una red, la evalua y devuelve sus metricas."""
     # El encabezado impreso deja registro en la consola de que red se esta
@@ -76,12 +105,46 @@ def entrenar_una_red(nombre):
     # Se cronometra el entrenamiento completo con perf_counter, que es un
     # reloj de alta precision pensado para medir duraciones (a diferencia de
     # time.time(), no se ve afectado si el reloj del sistema cambia).
+    # Historial epoca por epoca. Para las redes de Torchvision se arma con
+    # el gancho que se le pasa a entrenar(); para las de Ultralytics se lee
+    # despues del results.csv que la propia libreria deja escrito.
+    historial = []
+    segundos_midiendo = [0.0]
+
+    def al_terminar_epoca(numero_de_epoca, perdida_promedio, modelo_actual):
+        fila = {"epoca": numero_de_epoca, "perdida": round(perdida_promedio, 5)}
+        if numero_de_epoca % EVALUAR_CADA == 0:
+            arranque = time.perf_counter()
+            try:
+                medidas = metricas.evaluar(nombre, modelo_actual)
+                fila["precision"] = medidas["precision"]
+                fila["recall"] = medidas["recall"]
+                fila["mAP50"] = medidas["mAP50"]
+                fila["mAP50_95"] = medidas["mAP50_95"]
+            except Exception as error:
+                # Una medicion que falla no tiene que cortar el
+                # entrenamiento: se anota el problema y se sigue.
+                fila["error"] = type(error).__name__ + ": " + str(error)
+            segundos_midiendo[0] = segundos_midiendo[0] + (time.perf_counter() - arranque)
+        historial.append(fila)
+
     inicio = time.perf_counter()
     ruta_pesos = modelos.entrenar(
-        nombre, CARPETA_RESULTADOS, EPOCAS, TAMANO_DE_IMAGEN, TAMANO_DE_LOTE
+        nombre, CARPETA_RESULTADOS, EPOCAS, TAMANO_DE_IMAGEN, TAMANO_DE_LOTE,
+        al_terminar_epoca
     )
     fin = time.perf_counter()
-    segundos_de_entrenamiento = fin - inicio
+    # Al tiempo medido se le descuenta lo que se tardo en medir durante el
+    # entrenamiento, que no es trabajo de entrenar y falsearia la
+    # comparacion entre arquitecturas.
+    segundos_de_entrenamiento = (fin - inicio) - segundos_midiendo[0]
+
+    # Ultralytics entrena con su propio ciclo y no usa el gancho: su
+    # evolucion epoca por epoca se lee del archivo que dejo escrito.
+    if modelos.obtener_libreria(nombre) == "ultralytics":
+        historial = modelos.leer_historial(CARPETA_RESULTADOS, nombre)
+
+    guardar_historial(nombre, historial)
 
     print("Entrenamiento terminado. Midiendo metricas sobre el 20% de validacion...")
 
@@ -97,6 +160,9 @@ def entrenar_una_red(nombre):
     # solo mide sobre pesos ya entrenados.
     metricas_obtenidas["epocas"] = EPOCAS
     metricas_obtenidas["segundos_entrenamiento"] = round(segundos_de_entrenamiento, 1)
+    metricas_obtenidas["minutos_entrenamiento"] = round(segundos_de_entrenamiento / 60.0, 1)
+    metricas_obtenidas["segundos_midiendo_durante_entrenamiento"] = round(segundos_midiendo[0], 1)
+    metricas_obtenidas["epocas_registradas"] = len(historial)
     metricas_obtenidas["parametros_M"] = round(
         modelos.contar_parametros(cargar_para_contar(nombre, modelo_entrenado)) / 1000000.0, 2
     )
@@ -130,7 +196,7 @@ def main():
     # Encabezado inicial con un resumen de la corrida: cuantas redes se van a
     # entrenar y con que condiciones.
     print("======================================================================")
-    print(" ENTRENAMIENTO DE REDES - DATASET DE LA MAQUETA")
+    print(" ENTRENAMIENTO DE REDES - DATASET DE FERROGAS")
     print(" Redes:", len(REDES_A_ENTRENAR), "| Epocas:", EPOCAS,
           "| Imagen:", TAMANO_DE_IMAGEN, "| Lote:", TAMANO_DE_LOTE)
     print("======================================================================")
@@ -155,6 +221,7 @@ def main():
     print(" Entrenamiento finalizado:", redes_terminadas, "redes listas,",
           redes_con_error, "con error")
     print(" Para armar las planillas, ejecutar resultados_modelos.py")
+    print(" Para la planilla de evolucion, ejecutar planilla_evolucion.py")
     print("======================================================================")
 
 

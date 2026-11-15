@@ -6,7 +6,16 @@ import numpy as np
 # ==========================================
 # CONFIGURACIÓN
 # ==========================================
-dataset_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dataset", "raw", "capturas ferrogas")
+# Carpeta de la toma que se va a anotar. Cada visita tiene la suya:
+#   "capturas ferrogas"      la toma de las 14:33, ya anotada
+#   "capturas ferrogas 09"   la visita de las 9:00
+#   "capturas ferrogas 18"   la visita de las 18:00
+#
+# El anotador arranca en la primera imagen sin etiquetar de la carpeta,
+# asi que el trabajo de cada toma se puede cortar y retomar.
+CARPETA_DE_LA_TOMA = "capturas ferrogas 09"
+
+dataset_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dataset", "raw", CARPETA_DE_LA_TOMA)
 
 # Clases según lo solicitado
 classes = ["Auto", "Colectivo", "Moto", "Ambulancia"]
